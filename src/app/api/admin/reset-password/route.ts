@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -7,6 +8,38 @@ const supabaseAdmin = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
   { auth: { persistSession: false } },
 );
+
+const BARBER_ROLES = ["barber", "barbers"];
+const CLIENT_ROLES = ["client", "cliente"];
+
+async function canBarberManageClient(barberUserId: string, clientId: string) {
+  const { data: barber, error: barberError } = await supabaseAdmin
+    .from("barbers")
+    .select("id")
+    .eq("user_id", barberUserId)
+    .maybeSingle();
+
+  if (barberError || !barber) return false;
+
+  const [{ data: plan }, { data: appointment }] = await Promise.all([
+    supabaseAdmin
+      .from("client_plans")
+      .select("id")
+      .eq("barber_id", barber.id)
+      .eq("client_id", clientId)
+      .limit(1)
+      .maybeSingle(),
+    supabaseAdmin
+      .from("appointments")
+      .select("id")
+      .eq("barber_id", barber.id)
+      .eq("client_id", clientId)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  return Boolean(plan || appointment);
+}
 
 export async function POST(request: Request) {
   try {
@@ -35,8 +68,35 @@ export async function POST(request: Request) {
         .eq("id", requestingUser.id)
         .single();
 
-    if (requesterError || requesterProfile?.role !== "admin") {
+    if (
+      requesterError ||
+      !requesterProfile ||
+      (requesterProfile.role !== "admin" &&
+        !BARBER_ROLES.includes(requesterProfile.role))
+    ) {
       return NextResponse.json({ error: "Acesso negado" }, { status: 403 });
+    }
+
+    if (BARBER_ROLES.includes(requesterProfile.role)) {
+      const { data: clientProfile, error: clientError } = await supabaseAdmin
+        .from("profiles")
+        .select("role")
+        .eq("id", userId)
+        .single();
+
+      if (clientError || !CLIENT_ROLES.includes(clientProfile?.role ?? "")) {
+        return NextResponse.json(
+          { error: "Cliente não encontrado" },
+          { status: 404 },
+        );
+      }
+
+      if (!(await canBarberManageClient(requestingUser.id, userId))) {
+        return NextResponse.json(
+          { error: "Você só pode redefinir a senha dos seus clientes." },
+          { status: 403 },
+        );
+      }
     }
 
     // EXTRAI A ORIGEM (Pega http://localhost:3000 ou https://aliancabarberclub.com.br automaticamente)
@@ -69,9 +129,10 @@ export async function POST(request: Request) {
     
     // 3. Forçar Senha Provisória
     if (actionType === "temporary_password") {
+      const temporaryPassword = `Tmp-${randomBytes(12).toString("base64url")}`;
       const { error: authError } =
         await supabaseAdmin.auth.admin.updateUserById(userId, {
-          password: "Mudar@123",
+          password: temporaryPassword,
         });
 
       if (authError)
@@ -85,7 +146,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         success: true,
-        temporaryPassword: "Mudar@123",
+        temporaryPassword,
       });
     }
 

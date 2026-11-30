@@ -144,6 +144,7 @@ export default function AdminPage() {
     useState<UserProfile | null>(null);
   const [resetLoading, setResetLoading] = useState(false);
   const [resetResultLink, setResetResultLink] = useState("");
+  const [temporaryPassword, setTemporaryPassword] = useState("");
   const [showPassMessage, setShowPassMessage] = useState(false);
 
   const [showModal, setShowModal] = useState(false);
@@ -523,6 +524,7 @@ export default function AdminPage() {
       if (type === "whatsapp_link") {
         setResetResultLink(data.link);
       } else {
+        setTemporaryPassword(data.temporaryPassword);
         setShowPassMessage(true);
       }
     } catch (error: any) {
@@ -1079,6 +1081,7 @@ export default function AdminPage() {
                               setSelectedUserForReset(u);
                               setResetResultLink("");
                               setShowPassMessage(false);
+                              setTemporaryPassword("");
                               setShowResetModal(true);
                             }}
                             className="bg-amber-400/10 text-amber-400 border border-amber-400/20 hover:bg-amber-400/20 px-2 py-1 md:py-1.5 rounded-lg text-[10px] md:text-xs font-bold transition-colors"
@@ -1288,7 +1291,7 @@ export default function AdminPage() {
                 >
                   {resetLoading
                     ? "Processando..."
-                    : "🔑 Forçar Senha (Mudar@123)"}
+                    : "🔑 Gerar Senha Provisória"}
                 </button>
               </div>
             ) : resetResultLink ? (
@@ -1311,7 +1314,7 @@ export default function AdminPage() {
                   Senha alterada no banco!
                 </p>
                 <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800 font-mono font-black text-amber-400 text-lg tracking-widest">
-                  Mudar@123
+                  {temporaryPassword}
                 </div>
                 <p className="text-[10px] text-zinc-500">
                   Avise o cliente. Ele será obrigado a trocar a senha ao fazer o
@@ -1324,6 +1327,7 @@ export default function AdminPage() {
               onClick={() => {
                 setShowResetModal(false);
                 setSelectedUserForReset(null);
+                setTemporaryPassword("");
               }}
               className="text-zinc-500 hover:text-white text-xs font-bold pt-3 border-t border-zinc-800/60 mt-1"
             >

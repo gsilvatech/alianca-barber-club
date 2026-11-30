@@ -460,6 +460,7 @@ export default function BarbeiroPage() {
   const [resetLoading, setResetLoading] = useState(false);
   const [resetResultLink, setResetResultLink] = useState("");
   const [showPassMessage, setShowPassMessage] = useState(false);
+  const [temporaryPassword, setTemporaryPassword] = useState("");
 
   async function handleResetAction(
     type: "whatsapp_link" | "temporary_password",
@@ -482,6 +483,7 @@ export default function BarbeiroPage() {
       if (type === "whatsapp_link") {
         setResetResultLink(data.link);
       } else {
+        setTemporaryPassword(data.temporaryPassword);
         setShowPassMessage(true);
       }
     } catch (error: any) {
@@ -721,16 +723,36 @@ export default function BarbeiroPage() {
 
   async function loadCRMData() {
     if (!barberId) return;
-    const { data: plans } = await supabase
-      .from("client_plans")
-      .select("*, profiles(name, phone)")
-      .eq("barber_id", barberId)
-      .order("created_at", { ascending: false });
+    const [{ data: plans }, { data: appointmentClients }] = await Promise.all([
+      supabase
+        .from("client_plans")
+        .select("*, profiles(name, phone)")
+        .eq("barber_id", barberId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("appointments")
+        .select("client_id")
+        .eq("barber_id", barberId),
+    ]);
     setClientPlans(plans || []);
+
+    const clientIds = [
+      ...new Set([
+        ...(plans || []).map((plan) => plan.client_id),
+        ...(appointmentClients || []).map((appointment) => appointment.client_id),
+      ]),
+    ].filter(Boolean);
+
+    if (clientIds.length === 0) {
+      setCrmClients([]);
+      return;
+    }
+
     const { data: clientsData } = await supabase
       .from("profiles")
       .select("id, name, phone, birth_date, is_ghost")
       .in("role", ["client", "cliente"])
+      .in("id", clientIds)
       .order("name");
     setCrmClients(clientsData || []);
   }
@@ -2807,6 +2829,7 @@ export default function BarbeiroPage() {
                                     setSelectedUserForReset(c);
                                     setResetResultLink("");
                                     setShowPassMessage(false);
+                                    setTemporaryPassword("");
                                     setShowResetModal(true);
                                   }}
                                   className="text-amber-400 hover:text-amber-300 bg-zinc-950 p-2.5 rounded-xl border border-zinc-800 hover:border-amber-400/50 transition-all opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
@@ -4065,7 +4088,7 @@ export default function BarbeiroPage() {
                 >
                   {resetLoading
                     ? "Processando..."
-                    : "🔑 Forçar Senha (Mudar@123)"}
+                    : "🔑 Gerar Senha Provisória"}
                 </button>
               </div>
             ) : resetResultLink ? (
@@ -4088,7 +4111,7 @@ export default function BarbeiroPage() {
                   Senha alterada no banco!
                 </p>
                 <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800 font-mono font-black text-amber-400 text-lg tracking-widest">
-                  Mudar@123
+                  {temporaryPassword}
                 </div>
                 <p className="text-[10px] text-zinc-500">
                   Avise o cliente. Ele será obrigado a trocar a senha ao fazer o
@@ -4101,6 +4124,7 @@ export default function BarbeiroPage() {
               onClick={() => {
                 setShowResetModal(false);
                 setSelectedUserForReset(null);
+                setTemporaryPassword("");
               }}
               className="text-zinc-500 hover:text-white text-xs font-bold pt-3 border-t border-zinc-800/60 mt-1"
             >
