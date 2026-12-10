@@ -241,16 +241,22 @@ export default function ClientePage() {
       setAppointments((prev) => prev.filter((a) => a.id !== cancelConfirm.id));
 
       try {
-        const notificationResponse = await fetch("/api/push/appointment-canceled", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ appointmentId: cancelConfirm.id }),
-        });
+        const notificationResponse = await fetch(
+          "/api/push/appointment-canceled",
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ appointmentId: cancelConfirm.id }),
+          },
+        );
         if (!notificationResponse.ok) {
           console.error("Erro ao avisar o barbeiro sobre o cancelamento.");
         }
       } catch (notificationError) {
-        console.error("Erro ao avisar o barbeiro sobre o cancelamento:", notificationError);
+        console.error(
+          "Erro ao avisar o barbeiro sobre o cancelamento:",
+          notificationError,
+        );
       }
 
       if (cancelConfirm.client_plan_id) {
@@ -365,17 +371,21 @@ export default function ClientePage() {
 
       const durationApplied = getServiceDuration(finalServiceTag, servicesList);
 
-      const { data: createdAppointment, error } = await supabase.from("appointments").insert({
-        client_id: user!.id,
-        barber_id: barberId,
-        service: finalServiceTag,
-        date,
-        time,
-        status: "confirmed",
-        price_applied: appliedPrice,
-        duration_applied: durationApplied,
-        client_plan_id: bookingViaPlan ? activePlan.id : null,
-      }).select("id").single();
+      const { data: createdAppointment, error } = await supabase
+        .from("appointments")
+        .insert({
+          client_id: user!.id,
+          barber_id: barberId,
+          service: finalServiceTag,
+          date,
+          time,
+          status: "confirmed",
+          price_applied: appliedPrice,
+          duration_applied: durationApplied,
+          client_plan_id: bookingViaPlan ? activePlan.id : null,
+        })
+        .select("id")
+        .single();
 
       if (!error) {
         if (createdAppointment?.id) {
@@ -383,7 +393,9 @@ export default function ClientePage() {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ appointmentId: createdAppointment.id }),
-          }).catch((notificationError) => console.error("Erro ao avisar o barbeiro:", notificationError));
+          }).catch((notificationError) =>
+            console.error("Erro ao avisar o barbeiro:", notificationError),
+          );
         }
         if (bookingViaPlan && activePlan) {
           const { error: planError } = await supabase
@@ -1359,7 +1371,6 @@ export default function ClientePage() {
                 </div>
               )}
             </div>
-
           </div>
         )}
 
@@ -1402,7 +1413,7 @@ export default function ClientePage() {
                 </h3>
                 <div className="flex items-baseline gap-1 mb-4">
                   <span className="text-3xl font-black text-amber-400">
-                    R$150,00
+                    R$170,00
                   </span>
                   <span className="text-xs text-zinc-500 font-bold">/mês</span>
                 </div>
@@ -1425,7 +1436,7 @@ export default function ClientePage() {
 
               {/* Card Plano Cabelo e Barba */}
               <div
-                className={`bg-gradient-to-br from-amber-500 to-amber-700 rounded-3xl p-6 relative shadow-[0_10px_30px_rgba(245,158,11,0.2)] transform transition-transform ${isPlanFullyActive ? "opacity-40 grayscale pointer-events-none" : "hover:scale-[1.02]"}`}
+                className={`bg-gradient-to-br from-amber-500 to-amber-700 rounded-3xl p-6 relative shadow-[0_10px_30px_rgba(245,158,11,0.2)] transform transition-transform ${isPlanFullyActive ? "opacity-40 grayscale pointer-events-none" : ""}`}
               >
                 <div className="absolute top-0 right-0 bg-zinc-950 text-amber-400 text-[10px] font-black px-3 py-1 rounded-bl-xl uppercase tracking-widest">
                   Mais Vendido
@@ -1434,7 +1445,7 @@ export default function ClientePage() {
                   Plano Cabelo e Barba
                 </h3>
                 <div className="flex items-baseline gap-1 mb-4 text-zinc-950">
-                  <span className="text-3xl font-black">R$200,00</span>
+                  <span className="text-3xl font-black">R$220,00</span>
                   <span className="text-xs font-bold opacity-80">/mês</span>
                 </div>
                 <ul className="text-xs text-zinc-900 font-medium flex flex-col gap-2 mb-6">
@@ -1453,7 +1464,7 @@ export default function ClientePage() {
                     setActiveTab("agendar");
                     setStep(1);
                   }}
-                  className="w-full py-3 rounded-xl bg-zinc-950 text-amber-400 hover:bg-zinc-900 font-black text-sm transition-all shadow-lg"
+                  className="w-full py-3 rounded-xl border border-zinc-950 bg-zinc-950 text-amber-400 hover:text-zinc-900 hover:bg-amber-500 font-black text-sm transition-all shadow-lg"
                 >
                   Adquirir Plano
                 </button>
